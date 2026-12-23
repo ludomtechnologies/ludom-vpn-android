@@ -22,7 +22,15 @@ public class MainActivity extends Activity {
     static final ExecutorService worker=Executors.newSingleThreadExecutor(), probes=Executors.newFixedThreadPool(8);
     SharedPreferences profiles;
     List<String> names;
-    ListView list;
+    static volatile long since;
+    Screens screen;
+    final Runnable tick=new Runnable(){
+        public void run(){
+            if(screen.lastUp!=(active!=null)){screen.render();status.setText("");}
+            else screen.clock();
+            screen.root.postDelayed(this,1000);
+        }
+    };
     TextView status;
     LinearLayout layout;
     String pending;
@@ -34,59 +42,29 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         if(backend==null) backend=new GoBackend(getApplicationContext());
         profiles=getSharedPreferences("profiles",MODE_PRIVATE);
-        layout=new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setOnApplyWindowInsetsListener((v,insets)->{
-            var bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
-            v.setPadding(32+bars.left,bars.top+28,32+bars.right,bars.bottom+16);
-            return insets;
-        });
-        TextView title=new TextView(this);
-        title.setText("Ludom VPN"); title.setTextSize(28); title.setTextColor(0xff145170);
-        layout.addView(title);
-        status=new TextView(this); status.setPadding(0,20,0,20); status.setTextSize(16);
-        layout.addView(status);
-        row("Import",this::pick,"Remove",this::remove);
-        row("Test ping",()->test(false),"Best ping",()->test(true));
-        list=new ListView(this); list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
-        layout.addView(list,new LinearLayout.LayoutParams(-1,0,1));
-        row("Connect",()->{String n=selected(); if(n!=null) connect(n);},"Disconnect",()->change(null));
-        updater=new UpdateUI(this);
-        setContentView(layout);
+        screen=new Screens(this);
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+            ()->{if(screen.page!=1)screen.open(1);else moveTaskToBack(true);});
         refresh(null);
-        if(state!=null) pending=state.getString("pending");
+        if(state!=null){pending=state.getString("pending");screen.open(state.getInt("tab",1));}
     }
-    protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b); b.putString("pending",pending);}
-    protected void onResume(){super.onResume(); if(!busy) status.setText(summary());}
-    String summary(){return active!=null?"Tunnel enabled: "+active:names.isEmpty()?"Import WireGuard .conf files to begin.":"Disconnected  /  "+names.size()+" servers";}
-    void row(String a,Runnable first,String b,Runnable second){
-        LinearLayout line=new LinearLayout(this);
-        for(String label:new String[]{a,b}){
-            Button button=new Button(this); button.setText(label); button.setAllCaps(false);
-            button.setOnClickListener(v->{if(!busy) (label.equals(a)?first:second).run();});
-            line.addView(button,new LinearLayout.LayoutParams(0,-2,1));
-        }
-        layout.addView(line);
+    protected void onSaveInstanceState(Bundle b){
+        super.onSaveInstanceState(b);b.putString("pending",pending);b.putInt("tab",screen.page);
     }
+    protected void onResume(){super.onResume();screen.render();screen.root.post(tick);}
+    protected void onPause(){screen.root.removeCallbacks(tick);super.onPause();}
     Config config(String name) throws Exception {
         return Config.parse(new BufferedReader(new StringReader(profiles.getString(name,""))));
     }
     String host(Config c){return c.getPeers().get(0).getEndpoint().get().getHost();}
     void refresh(String select){
         names=new ArrayList<>(profiles.getAll().keySet()); Collections.sort(names);
-        List<String> rows=new ArrayList<>();
-        for(String n:names){
-            int ms=results.getOrDefault(n,-2);
-            rows.add(n+(ms==-2?"":ms<0?"   /   No result":"   /   "+ms+" ms"));
-        }
-        list.clearChoices();
-        list.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_single_choice,rows));
-        if(names.contains(select)){list.setItemChecked(names.indexOf(select),true); list.setSelection(names.indexOf(select));}
+        screen.refresh(select);
     }
     String selected(){
-        int i=list.getCheckedItemPosition();
-        if(i<0){status.setText("Select a server first."); return null;}
-        return names.get(i);
+        if(screen.choice==null)status.setText("Select a server first.");
+        return screen.choice;
     }
     boolean ready(){
         if(active==null)return true;
@@ -96,7 +74,7 @@ public class MainActivity extends Activity {
         if(!ready())return;
         String n=selected(); if(n==null)return;
         new AlertDialog.Builder(this).setMessage("Remove "+n+" from Ludom?").setNegativeButton("Cancel",null)
-            .setPositiveButton("Remove",(d,i)->{profiles.edit().remove(n).apply(); results.remove(n); refresh(null); status.setText(summary());}).show();
+            .setPositiveButton("Remove",(d,i)->{profiles.edit().remove(n).apply(); results.remove(n); refresh(null); status.setText("Profile removed.");}).show();
     }
     void pick(){
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -126,7 +104,7 @@ public class MainActivity extends Activity {
                 }catch(Exception ignored){}
             }
             String msg=count+" imported. "+(files.size()-count)+" duplicate, invalid or unreadable.";
-            runOnUiThread(()->{busy=false; refresh(null); status.setText(msg);});
+            runOnUiThread(()->{busy=false; refresh(null);screen.open(2);status.setText(msg);});
         });
     }
     void test(boolean auto){
@@ -163,9 +141,9 @@ public class MainActivity extends Activity {
                 if(name==null) backend.setState(tunnel,Tunnel.State.DOWN,null);
                 else {
                     backend.setState(tunnel,Tunnel.State.UP,config(name));
-                    active=name;
+                    since=SystemClock.elapsedRealtime();active=name;
                 }
-                runOnUiThread(()->{busy=false; status.setText(summary());});
+                runOnUiThread(()->{busy=false; screen.render();screen.open(1);status.setText("");});
             }catch(Exception e){runOnUiThread(()->{busy=false; status.setText("Tunnel operation failed. Check profile and VPN permission.");});}
         });
     }

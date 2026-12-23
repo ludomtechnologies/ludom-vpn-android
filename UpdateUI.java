@@ -26,6 +26,8 @@ final class UpdateUI {
         } catch(PackageManager.NameNotFoundException e){throw new IllegalStateException(e);}
         button=new Button(owner);
         button.setAllCaps(false);
+        button.setTextColor(Screens.BLUE);
+        button.setBackgroundColor(0xff16122b);
         reset();
         button.setOnClickListener(v->check(true));
         owner.layout.addView(button);
