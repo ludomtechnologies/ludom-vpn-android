@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     String pending;
     Map<String,Integer> results=new HashMap<>();
     boolean busy;
+    UpdateUI updater;
 
     public void onCreate(Bundle state){
         super.onCreate(state);
@@ -50,6 +51,7 @@ public class MainActivity extends Activity {
         list=new ListView(this); list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
         layout.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         row("Connect",()->{String n=selected(); if(n!=null) connect(n);},"Disconnect",()->change(null));
+        updater=new UpdateUI(this);
         setContentView(layout);
         refresh(null);
         if(state!=null) pending=state.getString("pending");
@@ -102,6 +104,7 @@ public class MainActivity extends Activity {
     }
     protected void onActivityResult(int id,int code,Intent data){
         super.onActivityResult(id,code,data);
+        if(id==3){updater.permissionResult();return;}
         if(id==2){if(code==RESULT_OK && pending!=null) change(pending); else status.setText("VPN permission declined.");pending=null;return;}
         if(id!=1 || code!=RESULT_OK || data==null)return;
         List<Uri> files=new ArrayList<>();
