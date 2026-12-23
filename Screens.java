@@ -102,6 +102,64 @@ final class Screens {
         }
         view.setCompoundDrawables(d,null,null,null);view.setCompoundDrawablePadding(dp(10));
     }
+    private final ScrollView login;
+    private final EditText email,password;
+    private final TextView submit,feedback,identity;
+    private final LinearLayout mast;
+    boolean signedIn;
+
+    EditText field(LinearLayout form,String name,int type,String hint){
+        var title=label(name,14,WHITE,true);
+        title.setGravity(Gravity.START);
+        add(form,title,-1,18);
+        var input=new EditText(a);
+        input.setSingleLine();input.setInputType(type);
+        input.setHintTextColor(MUTED);
+        input.setTextSize(16);input.setTextColor(WHITE);
+        input.setAutofillHints(hint);input.setSaveEnabled(false);
+        input.setId(View.generateViewId());title.setLabelFor(input.getId());
+        input.setPadding(dp(14),0,dp(14),0);
+        input.setOnFocusChangeListener((v,focused)->v.setBackground(shape(0xff141519,focused?RED:0xff393b42,10)));
+        input.setBackground(shape(0xff141519,0xff393b42,10));
+        add(form,input,54,8);
+        return input;
+    }
+    void website(String target){
+        try{a.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://vpn.ludomtech.com/#"+target)));}
+        catch(ActivityNotFoundException e){feedback.setText("Open vpn.ludomtech.com in your browser.");}
+    }
+    void signIn(){
+        if(a.busy)return;
+        String name=email.getText().toString().trim();
+        if(name.isEmpty()||password.length()==0){
+            feedback.setText("Enter your email or username and password.");
+            (name.isEmpty()?email:password).requestFocus();return;
+        }
+        if(name.contains("@"))name=name.toLowerCase(Locale.ROOT);
+        hideKeyboard();
+        feedback.setText("");submit.setText("Signing in...");
+        email.setEnabled(false);password.setEnabled(false);submit.setEnabled(false);
+        a.load(name,password.getText().toString());
+    }
+    void hideKeyboard(){
+        a.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(),0);
+    }
+    void showLogin(String error){
+        signedIn=false;
+        password.setText("");
+        email.setEnabled(true);password.setEnabled(true);submit.setEnabled(true);
+        submit.setText("Sign in");feedback.setText(error);
+        identity.setText("");
+        root.setVisibility(View.GONE);login.setVisibility(View.VISIBLE);
+        login.requestApplyInsets();
+    }
+    void showAccount(){
+        signedIn=true;password.setText("");email.setText("");
+        identity.setText(a.account.user);
+        login.setVisibility(View.GONE);root.setVisibility(View.VISIBLE);
+        root.requestApplyInsets();open(1);
+    }
+
     Screens(MainActivity owner){
         a=owner;
         prefs=a.getSharedPreferences("appearance",0);
@@ -161,12 +219,21 @@ final class Screens {
         });
         add(home,connect,54,14);
         TextView quick=label("⚡  Best ping",14,ACCENT,true);action(quick,this::bestPing);add(home,quick,44,6);
-        add(settings,label("Customize",26,WHITE,true),-1,0);
-        add(settings,button("Sign in / Refresh servers",true,a::sync),54,28);
-        add(settings,button("Sign out",false,a::signOut),54,14);
-        add(settings,label("Servers are managed by your superadmin.",14,MUTED,false),-1,16);
+        settings.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+        var settingsTitle=label("Customize",28,WHITE,true);
+        settingsTitle.setGravity(Gravity.START);add(settings,settingsTitle,-1,22);
+        var card=line(true);card.setPadding(dp(18),dp(18),dp(18),dp(18));
+        card.setBackground(shape(0xf5141519,0xff38393f,16));
+        var accountLabel=label("Signed in as",14,MUTED,false);accountLabel.setGravity(Gravity.START);
+        add(card,accountLabel,-1,0);
+        identity=label("",17,WHITE,true);identity.setGravity(Gravity.START);add(card,identity,-1,7);
+        add(card,button("Refresh servers",true,a::sync),50,20);
+        add(settings,card,-1,22);
+        var about=label("App updates",16,WHITE,true);about.setGravity(Gravity.START);
+        add(settings,about,-1,28);
         a.layout=settings;
         a.updater=new UpdateUI(a);
+        add(settings,button("Sign out",false,a::signOut),50,26);
         add(settings,label("Ludom VPN   ·   PotatoRui",13,MUTED,false),-1,20);
         servers.setPadding(dp(17),0,dp(17),0);
         add(servers,label("Choose a server",23,WHITE,true),-1,14);
@@ -208,7 +275,7 @@ final class Screens {
             public void afterTextChanged(Editable s){filter();}
         });
         var tools=line(false);
-        flex(tools,button("Sign in / Refresh",false,a::sync),46);tools.addView(new View(a),dp(10),1);
+        flex(tools,button("Refresh",false,a::sync),46);tools.addView(new View(a),dp(10),1);
         flex(tools,button("Test ping",true,()->{if(!a.names.isEmpty())a.test(false);else a.sync();}),46);
         add(servers,tools,46,6);
         a.status=label("",13,MUTED,false);a.status.setMaxLines(2);a.status.setEllipsize(TextUtils.TruncateAt.END);add(root,a.status,36,0);
@@ -217,14 +284,14 @@ final class Screens {
         for(int i=0;i<3;i++){
             final int t=i;
             tabs[i]=label(labels[i],12,WHITE,true);
-            tabs[i].setCompoundDrawablePadding(dp(5));action(tabs[i],()->open(t));flex(nav,tabs[i],68);
+            tabs[i].setCompoundDrawablePadding(dp(5));action(tabs[i],()->open(t));flex(nav,tabs[i],50);
         }
         add(root,nav,68,0);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             boolean typing=insets.isVisible(WindowInsets.Type.ime());
             boolean compact=typing||a.getResources().getConfiguration().screenHeightDp<460;
-            top.setVisibility(compact?View.GONE:View.VISIBLE);
-            nav.setVisibility(typing?View.GONE:View.VISIBLE);
+            top.setVisibility(!signedIn||compact?View.GONE:View.VISIBLE);
+            nav.setVisibility(!signedIn||typing?View.GONE:View.VISIBLE);
             tools.setVisibility(typing?View.GONE:View.VISIBLE);
             current.setVisibility(compact?View.GONE:View.VISIBLE);
             servers.getChildAt(0).setVisibility(compact?View.GONE:View.VISIBLE);
@@ -233,8 +300,74 @@ final class Screens {
             root.setPadding(bars.left,bars.top,bars.right,bars.bottom);
             return insets;
         });
+        login=new ScrollView(a);
+        login.setFillViewport(true);login.setVerticalScrollBarEnabled(false);
+        scene.addView(login,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout form=line(true);
+        form.setFocusableInTouchMode(true);
+        form.setPadding(dp(26),dp(24),dp(26),dp(24));
+        login.addView(form,new ScrollView.LayoutParams(-1,-2));
+        mast=line(true);
+        var mark=new ImageView(a);
+        mark.setImageDrawable(a.getApplicationInfo().loadIcon(a.getPackageManager()));
+        mark.setBackground(shape(0xff101114,0,21));
+        mark.setClipToOutline(true);
+        mast.addView(mark,dp(84),dp(84));
+        var logoText=label("",24,WHITE,true);logoText.setText(title);logoText.setLetterSpacing(.04f);
+        add(mast,logoText,-1,14);
+        add(form,mast,-1,0);
+        var heading=label("Sign in",30,WHITE,true);heading.setGravity(Gravity.START);
+        add(form,heading,-1,32);
+        email=field(form,"Email or username",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,View.AUTOFILL_HINT_USERNAME);
+        password=field(form,"Password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD,View.AUTOFILL_HINT_PASSWORD);
+        email.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        email.setNextFocusForwardId(password.getId());
+        password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        password.setOnEditorActionListener((v,id,event)->{
+            if(id!=android.view.inputmethod.EditorInfo.IME_ACTION_DONE)return false;
+            signIn();return true;
+        });
+        var forgot=label("Forgot password?",14,ACCENT,true);
+        forgot.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        action(forgot,()->website("forgot"));add(form,forgot,48,0);
+        submit=button("Sign in",true,this::signIn);add(form,submit,54,4);
+        feedback=label("",14,ACCENT,false);
+        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        add(form,feedback,-1,10);
+        var register=label("Create an account",15,WHITE,true);
+        action(register,()->website("register"));add(form,register,48,0);
+        login.setOnApplyWindowInsetsListener((v,insets)->{
+            var bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            int side=Math.max(0,(scene.getWidth()-bars.left-bars.right-dp(480))/2);
+            login.setPadding(bars.left+side,bars.top,bars.right+side,bars.bottom);
+            boolean compact=insets.getInsets(WindowInsets.Type.ime()).bottom>0&&insets.isVisible(WindowInsets.Type.ime());
+            int space=a.getResources().getDisplayMetrics().heightPixels-bars.top-bars.bottom;
+            boolean small=space<dp(630);
+            mark.setVisibility(small?View.GONE:View.VISIBLE);
+            form.setPadding(dp(26),dp(small?6:24),dp(26),dp(small?6:24));
+            for(EditText field:new EditText[]{email,password}){
+                TextView label=(TextView)form.getChildAt(form.indexOfChild(field)-1);
+                label.setVisibility(compact&&small?View.GONE:View.VISIBLE);
+                field.setHint(compact&&small?label.getText():null);
+            }
+            forgot.setVisibility(compact&&small?View.GONE:View.VISIBLE);
+            register.setVisibility(compact&&small?View.GONE:View.VISIBLE);
+            var submitParams=(LinearLayout.LayoutParams)submit.getLayoutParams();
+            submitParams.topMargin=dp(compact&&small?14:4);
+            submit.setLayoutParams(submitParams);
+            mast.setVisibility(compact?View.GONE:View.VISIBLE);
+            heading.setVisibility(compact?View.GONE:View.VISIBLE);
+            if(!compact)login.scrollTo(0,0);
+            if(compact)login.post(()->{
+                View focus=login.findFocus();
+                if(focus==email||focus==password)focus.requestRectangleOnScreen(new Rect(0,0,focus.getWidth(),focus.getHeight()+dp(10)),true);
+            });
+            return insets;
+        });
+        login.setVisibility(View.GONE);
         a.setContentView(scene);
         open(1);
+        if(MainActivity.active==null)showLogin("");else{top.setVisibility(View.GONE);nav.setVisibility(View.GONE);}
     }
 
     void bestPing(){if(a.names.isEmpty())a.sync();else a.test(true);}
@@ -243,6 +376,7 @@ final class Screens {
         choice=n;refresh(n);open(1);
     }
     void open(int i){
+        if(!signedIn)i=1;
         page=i;
         if(i!=2){
             search.clearFocus();
@@ -270,17 +404,17 @@ final class Screens {
         if(order==1)shown.sort(Comparator.comparingInt(n->stars.contains(n)?0:1));
         if(order==2)shown.sort(Comparator.comparingInt(n->{int v=a.results.getOrDefault(n,-1);return v<0?Integer.MAX_VALUE:v;}));
         sort.setText(new String[]{"↕  Country","↕  Favorites","↕  Ping"}[order]);
-        empty.setText(a.names.isEmpty()?"Sign in to see available servers.":"No matching servers.");
+        empty.setText(a.names.isEmpty()?"No servers available. Try Refresh.":"No matching servers.");
         ((BaseAdapter)rows.getAdapter()).notifyDataSetChanged();
     }
     void render(){
         lastUp=MainActivity.active!=null;
         String name=lastUp?MainActivity.active:choice;
         state.setText(lastUp?"Connected":"Disconnected");state.setTextColor(lastUp?0xff50e0b1:WHITE);
-        location.setText(name==null?"Sign in to load your servers":"Server location: "+name);
+        location.setText(name==null?"No servers available":"Server location: "+name);
         selected.setText(name==null?"Choose a server":name);flag(selected,name);
         current.setText(name==null?"No server selected":"Current: "+name);flag(current,name);
-        connect.setText(lastUp?"Disconnect":choice==null?"Sign in":"Connect");
+        connect.setText(lastUp?"Disconnect":choice==null?"Refresh servers":"Connect");
         var circle=shape(0xff17191e,0,80);circle.setShape(GradientDrawable.OVAL);
         circle.setStroke(dp(5),lastUp?0xff50e0b1:0xffed363d);logo.setBackground(circle);
         clock();

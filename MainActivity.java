@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     Screens screen;
     final Runnable tick=new Runnable(){
         public void run(){
-            if(screen.lastUp!=(active!=null)){screen.render();status.setText("");}
+            if(screen.lastUp!=(active!=null)){screen.render();status.setText("");if(active==null&&!screen.signedIn)screen.showLogin("");}
             else screen.clock();
             screen.root.postDelayed(this,1000);
         }
@@ -69,28 +69,13 @@ public class MainActivity extends Activity {
         if(!ready())return;
         busy=true;status.setText("Signing out...");
         worker.execute(()->{account.logout();runOnUiThread(()->{
-            busy=false;results.clear();refresh(null);screen.open(1);status.setText("Signed out.");
+            busy=false;results.clear();refresh(null);screen.showLogin("");status.setText("");
         });});
     }
     void sync(){
         if(!ready())return;
-        if(account.token!=null){load(null,null);return;}
-        var box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
-        int pad=screen.dp(22);box.setPadding(pad,pad,pad,0);
-        var email=new EditText(this);email.setHint("Email or username");email.setSingleLine();
-        email.setInputType(33);
-        var password=new EditText(this);password.setHint("Password");password.setSingleLine();
-        password.setInputType(129);
-        box.addView(email);box.addView(password);
-        var dialog=new AlertDialog.Builder(this).setTitle("Sign in to Ludom VPN").setView(box)
-            .setNegativeButton("Cancel",null).setPositiveButton("Sign in",(d,i)->{
-                String name=email.getText().toString().trim();
-                if(name.contains("@"))name=name.toLowerCase(Locale.ROOT);
-                load(name,password.getText().toString());
-            }).create();
-        dialog.show();
-        for(int id:new int[]{-1,-2})dialog.getButton(id).setTextColor(Screens.ACCENT);
-        for(var field:new EditText[]{email,password})field.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Screens.ACCENT));
+        if(!screen.signedIn){screen.showLogin("");return;}
+        load(null,null);
     }
     void load(String user,String password){
         busy=true;status.setText("Loading servers...");
@@ -98,17 +83,19 @@ public class MainActivity extends Activity {
             try{
                 account.load(user,password);
                 runOnUiThread(()->{
-                    busy=false;results.clear();refresh(null);screen.open(2);
-                    status.setText(names.isEmpty()?"No enabled servers. Contact your admin.":"Signed in as "+account.user);
+                    busy=false;results.clear();refresh(null);
+                    if(!screen.signedIn)screen.showAccount();else screen.open(2);
+                    status.setText(names.isEmpty()?"No enabled servers. Contact your admin.":"");
                 });
-            }catch(Exception e){failed(e);}
+            }catch(Exception e){if(user!=null)account.logout();failed(e);}
         });
     }
     void failed(Exception e){
         runOnUiThread(()->{
             busy=false;
-            if(account.token==null)refresh(null);
-            status.setText(e instanceof Account.Failure?e.getMessage():"Could not connect. Check your network and try again.");
+            String message=e instanceof Account.Failure?e.getMessage():"Could not connect. Check your network and try again.";
+            if(account.token==null){refresh(null);screen.showLogin(message);}
+            else status.setText(message);
         });
     }
     protected void onActivityResult(int id,int code,Intent data){
@@ -152,7 +139,7 @@ public class MainActivity extends Activity {
                     backend.setState(tunnel,Tunnel.State.UP,account.enroll(getApplicationContext(),name));
                     since=SystemClock.elapsedRealtime();active=name;
                 }
-                runOnUiThread(()->{busy=false; screen.render();screen.open(1);status.setText("");});
+                runOnUiThread(()->{busy=false; screen.render();screen.open(1);status.setText("");if(!screen.signedIn)screen.showLogin("");});
             }catch(Exception e){failed(e);}
         });
     }

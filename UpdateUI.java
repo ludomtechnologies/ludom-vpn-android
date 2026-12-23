@@ -27,10 +27,16 @@ final class UpdateUI {
         button=new Button(owner);
         button.setAllCaps(false);
         button.setTextColor(Screens.ACCENT);
-        button.setBackgroundColor(0xff18191e);
+        var surface=new android.graphics.drawable.GradientDrawable();
+        surface.setColor(0xff18191e);
+        surface.setCornerRadius(12*owner.getResources().getDisplayMetrics().density);
+        button.setBackground(surface);
         reset();
         button.setOnClickListener(v->check(true));
-        owner.layout.addView(button);
+        int margin=Math.round(12*owner.getResources().getDisplayMetrics().density);
+        var params=new android.widget.LinearLayout.LayoutParams(-1,-2);
+        params.topMargin=margin;
+        owner.layout.addView(button,params);
         if(!started){started=true;check(false);}
     }
 

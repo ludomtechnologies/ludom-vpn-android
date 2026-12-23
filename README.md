@@ -7,7 +7,7 @@ A WireGuard client for Android 14 and later. Select a server manually or connect
 ## Run the preview
 
 1. Download the debug-signed LudomVPN.apk from [Releases](https://github.com/ludomtechnologies/ludom-vpn-android/releases).
-2. Sign in with an active Ludom VPN client account. Servers come from the superadmin dashboard.
+2. Use the opening sign-in screen with an active Ludom VPN client account. If an existing tunnel is running, disconnect it first. Servers come from the superadmin dashboard.
 3. Select a server and choose Connect, or choose Best ping. Approve the Android VPN prompt on first use.
 4. Disconnect before switching servers. If the endpoint blocks ping, select it manually.
 
@@ -48,6 +48,6 @@ These dependencies retain their respective licenses. Use a private release signi
 ## Publishing updates
 
 1. Increment Android versionCode and versionName in AndroidManifest.xml. Build with the same private APK signing key.
-2. On the signing workstation, run `./sign-update.ps1 -Code 5 -Tag v0.4.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 6 -Tag v0.4.0-preview.3` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.apk to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.
