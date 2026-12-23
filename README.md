@@ -7,15 +7,15 @@ A WireGuard client for Android 14 and later. Select a server manually or connect
 ## Run the preview
 
 1. Download the debug-signed LudomVPN.apk from [Releases](https://github.com/ludomtechnologies/ludom-vpn-android/releases).
-2. Import trusted WireGuard client .conf files. Use a distinct filename per server and one peer per file.
+2. Sign in with an active Ludom VPN client account. Servers come from the superadmin dashboard.
 3. Select a server and choose Connect, or choose Best ping. Approve the Android VPN prompt on first use.
 4. Disconnect before switching servers. If the endpoint blocks ping, select it manually.
 
-This preview uses file imports. Website login and automatic account enrollment are separate. Profiles contain private keys and are stored in private app preferences with backups disabled. Never commit profiles or signing keys.
+The app creates a local WireGuard device key for each account and sends only its public key to enroll on the selected server. Sign in again after restarting the app. Old imported profiles are ignored. Verify the handshake separately from ping.
 
 ## Connection and servers
 
-Open Servers to import profiles, search by name or country, and star favorites. Use an uppercase two-letter country prefix, for example PH - Manila.conf, to display a flag. Tap the sort control to cycle through country, favorites and ping. The lightning button tests all imported endpoints and connects to the best responder. Customize contains profile management and update checks.
+Search by name or country, star favorites and sort by ping. Refresh the server list from Servers or Customize. Disconnect before signing out.
 
 Connected indicates the local tunnel is enabled. The timer measures tunnel time. Verify the remote handshake separately. Country flags are from flag-icons under the license in FLAG-LICENSE.txt.
 
@@ -48,6 +48,6 @@ These dependencies retain their respective licenses. Use a private release signi
 ## Publishing updates
 
 1. Increment Android versionCode and versionName in AndroidManifest.xml. Build with the same private APK signing key.
-2. On the signing workstation, run `./sign-update.ps1 -Code 4 -Tag v0.3.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 5 -Tag v0.4.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.apk to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.

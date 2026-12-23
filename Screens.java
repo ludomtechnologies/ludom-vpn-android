@@ -11,7 +11,7 @@ import java.util.*;
 import java.io.*;
 
 final class Screens {
-    static final int BG=0xff060411,WHITE=0xfffaf9ff,MUTED=0xffb7b2d1,BLUE=0xff48adff,GOLD=0xffffae19;
+    static final int BG=0xff090a0c,WHITE=0xffffffff,MUTED=0xffbabbc5,ACCENT=0xffff656b,RED=0xffff454c;
     final MainActivity a;
     final SharedPreferences prefs;
     final Set<String> stars;
@@ -57,11 +57,11 @@ final class Screens {
         return s;
     }
     TextView button(String s,boolean primary,Runnable r){
-        TextView t=label(s,16,primary?WHITE:BLUE,true);
+        TextView t=label(s,16,primary?WHITE:ACCENT,true);
         action(t,r);
-        GradientDrawable bg=shape(0xee0b071c,0xff8f4cff,10);
+        GradientDrawable bg=shape(0xee101114,0xffed363d,10);
         if(primary){
-            bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff305dff,0xff6536fd,0xffa00afa});
+            bg=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffed363d,0xffde262d,0xffbe1c22});
             bg.setCornerRadius(dp(10));
         }
         t.setBackground(bg);t.setSingleLine();t.setEllipsize(TextUtils.TruncateAt.END);
@@ -117,18 +117,20 @@ final class Screens {
         ImageView globe=new ImageView(a);
         globe.setScaleType(ImageView.ScaleType.FIT_XY);
         globe.setImageBitmap(image("globe"));
+        globe.setColorFilter(new ColorMatrixColorFilter(new float[]{
+            0,0,.85f,0,0, 0,0,.16f,0,7, 0,0,.21f,0,8, 0,0,0,1,0}));
         scene.addView(globe,new FrameLayout.LayoutParams(-1,dp(412)));
         root=line(true);scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=line(false);top.setBackgroundColor(0xbb17063c);
+        LinearLayout top=line(false);top.setBackgroundColor(0xbb101114);
         var menu=label("",16,WHITE,true);menu.setContentDescription("Customize");
         menu.setCompoundDrawables(icon("menu",22,WHITE),null,null,null);menu.setPadding(dp(18),0,0,0);
         action(menu,()->open(0));top.addView(menu,dp(58),dp(54));
         SpannableString title=new SpannableString("LUDOM VPN");
-        title.setSpan(new android.text.style.ForegroundColorSpan(GOLD),6,9,0);
+        title.setSpan(new android.text.style.ForegroundColorSpan(RED),6,9,0);
         var brand=label("",23,WHITE,true);brand.setText(title);brand.setLetterSpacing(.04f);
         flex(top,brand,54);
         var best=label("",16,WHITE,true);best.setContentDescription("Best ping and connect");
-        best.setCompoundDrawables(icon("bolt",23,GOLD),null,null,null);best.setPadding(dp(14),0,0,0);
+        best.setCompoundDrawables(icon("bolt",23,RED),null,null,null);best.setPadding(dp(14),0,0,0);
         action(best,this::bestPing);top.addView(best,dp(58),dp(54));add(root,top,54,0);
         pages=new FrameLayout(a);root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
         settings=line(true);home=line(true);servers=line(true);
@@ -155,29 +157,29 @@ final class Screens {
         selected=button("",true,()->open(2));add(home,selected,54,32);
         connect=button("",false,()->{
             if(MainActivity.active!=null)a.change(null);
-            else if(choice==null)a.pick();else a.connect(choice);
+            else if(choice==null)a.sync();else a.connect(choice);
         });
         add(home,connect,54,14);
-        TextView quick=label("⚡  Best ping",14,BLUE,true);action(quick,this::bestPing);add(home,quick,44,6);
+        TextView quick=label("⚡  Best ping",14,ACCENT,true);action(quick,this::bestPing);add(home,quick,44,6);
         add(settings,label("Customize",26,WHITE,true),-1,0);
-        add(settings,button("Import WireGuard profiles",true,a::pick),54,28);
-        add(settings,button("Remove selected profile",false,a::remove),54,14);
-        add(settings,label("Prefix a profile with its country code to display a flag, e.g. PH - Manila.conf",14,MUTED,false),-1,16);
+        add(settings,button("Sign in / Refresh servers",true,a::sync),54,28);
+        add(settings,button("Sign out",false,a::signOut),54,14);
+        add(settings,label("Servers are managed by your superadmin.",14,MUTED,false),-1,16);
         a.layout=settings;
         a.updater=new UpdateUI(a);
         add(settings,label("Ludom VPN   ·   PotatoRui",13,MUTED,false),-1,20);
         servers.setPadding(dp(17),0,dp(17),0);
         add(servers,label("Choose a server",23,WHITE,true),-1,14);
         search=new EditText(a);search.setHint("Search servers");search.setHintTextColor(MUTED);search.setTextColor(WHITE);
-        search.setTextSize(16);search.setSingleLine();search.setPadding(dp(16),0,dp(12),0);search.setBackground(shape(0xff0c0918,0xff392a5c,12));
+        search.setTextSize(16);search.setSingleLine();search.setPadding(dp(16),0,dp(12),0);search.setBackground(shape(0xff121317,0xff51252a,12));
         add(servers,search,48,14);
         current=label("",15,WHITE,true);current.setSingleLine();current.setEllipsize(TextUtils.TruncateAt.END);current.setGravity(Gravity.CENTER_VERTICAL);
         action(current,()->open(1));add(servers,current,48,4);
         LinearLayout filters=line(false);
         var available=label("Available servers",15,WHITE,true);available.setGravity(Gravity.CENTER_VERTICAL);flex(filters,available,46);
-        sort=label("",14,BLUE,true);action(sort,()->{order=(order+1)%3;prefs.edit().putInt("order",order).apply();filter();});
+        sort=label("",14,ACCENT,true);action(sort,()->{order=(order+1)%3;prefs.edit().putInt("order",order).apply();filter();});
         filters.addView(sort,dp(130),dp(46));add(servers,filters,46,0);
-        rows=new ListView(a);rows.setDivider(null);rows.setBackgroundColor(0xef060411);
+        rows=new ListView(a);rows.setDivider(null);rows.setBackgroundColor(0xef090a0c);
         servers.addView(rows,new LinearLayout.LayoutParams(-1,0,1));
         empty=label("",15,MUTED,false);servers.addView(empty,new LinearLayout.LayoutParams(-1,0,1));rows.setEmptyView(empty);
         rows.setAdapter(new BaseAdapter(){
@@ -187,13 +189,13 @@ final class Screens {
             public View getView(int i,View recycled,ViewGroup parent){
                 String n=getItem(i);
                 var row=line(false);
-                var name=label(n,15,n.equals(choice)?GOLD:WHITE,true);
+                var name=label(n,15,n.equals(choice)?RED:WHITE,true);
                 name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);name.setGravity(Gravity.CENTER_VERTICAL);
                 flag(name,n);action(name,()->choose(n));flex(row,name,58);
                 int ms=a.results.getOrDefault(n,-2);
-                var ping=label(ms==-2?"—":ms<0?"N/A":ms+" ms",13,ms<0?MUTED:ms<80?0xff5ee5ac:GOLD,false);
+                var ping=label(ms==-2?"—":ms<0?"N/A":ms+" ms",13,ms<0?MUTED:ms<80?0xff50e0b1:RED,false);
                 action(ping,()->choose(n));row.addView(ping,dp(66),dp(58));
-                var star=label(stars.contains(n)?"★":"☆",26,stars.contains(n)?GOLD:MUTED,false);
+                var star=label(stars.contains(n)?"★":"☆",26,stars.contains(n)?RED:MUTED,false);
                 star.setContentDescription("Favorite "+n);action(star,()->{
                     if(!stars.add(n))stars.remove(n);
                     prefs.edit().putStringSet("stars",new HashSet<>(stars)).apply();filter();
@@ -206,11 +208,11 @@ final class Screens {
             public void afterTextChanged(Editable s){filter();}
         });
         var tools=line(false);
-        flex(tools,button("Import",false,a::pick),46);tools.addView(new View(a),dp(10),1);
-        flex(tools,button("Test ping",true,()->{if(!a.names.isEmpty())a.test(false);else a.pick();}),46);
+        flex(tools,button("Sign in / Refresh",false,a::sync),46);tools.addView(new View(a),dp(10),1);
+        flex(tools,button("Test ping",true,()->{if(!a.names.isEmpty())a.test(false);else a.sync();}),46);
         add(servers,tools,46,6);
         a.status=label("",13,MUTED,false);a.status.setMaxLines(2);a.status.setEllipsize(TextUtils.TruncateAt.END);add(root,a.status,36,0);
-        LinearLayout nav=line(false);nav.setBackgroundColor(0xff0a0718);
+        LinearLayout nav=line(false);nav.setBackgroundColor(0xff101114);
         String[] labels={"Customize","Connection","Servers"};
         for(int i=0;i<3;i++){
             final int t=i;
@@ -235,7 +237,7 @@ final class Screens {
         open(1);
     }
 
-    void bestPing(){if(a.names.isEmpty())a.pick();else a.test(true);}
+    void bestPing(){if(a.names.isEmpty())a.sync();else a.test(true);}
     void choose(String n){
         if(!a.ready())return;
         choice=n;refresh(n);open(1);
@@ -248,15 +250,15 @@ final class Screens {
         }
         for(int j=0;j<3;j++){
             pages.getChildAt(j).setVisibility(i==j?View.VISIBLE:View.GONE);
-            int color=i==j?BLUE:MUTED;
+            int color=i==j?ACCENT:MUTED;
             tabs[j].setTextColor(color);tabs[j].setCompoundDrawables(null,icon(icons[j],23,color),null,null);
         }
     }
     void refresh(String next){
-        if(next!=null)choice=next;
+        if(next!=null)choice=next;else if(choice==null)choice=prefs.getString("choice",null);
         if(!a.names.contains(choice))choice=a.names.isEmpty()?null:a.names.get(0);
-        stars.retainAll(a.names);
-        prefs.edit().putString("choice",choice).putStringSet("stars",new HashSet<>(stars)).apply();
+        if(!a.names.isEmpty())stars.retainAll(a.names);
+        if(!a.names.isEmpty())prefs.edit().putString("choice",choice).putStringSet("stars",new HashSet<>(stars)).apply();
         filter();render();
     }
     void filter(){
@@ -268,19 +270,19 @@ final class Screens {
         if(order==1)shown.sort(Comparator.comparingInt(n->stars.contains(n)?0:1));
         if(order==2)shown.sort(Comparator.comparingInt(n->{int v=a.results.getOrDefault(n,-1);return v<0?Integer.MAX_VALUE:v;}));
         sort.setText(new String[]{"↕  Country","↕  Favorites","↕  Ping"}[order]);
-        empty.setText(a.names.isEmpty()?"Import a WireGuard profile to get started.":"No matching servers.");
+        empty.setText(a.names.isEmpty()?"Sign in to see available servers.":"No matching servers.");
         ((BaseAdapter)rows.getAdapter()).notifyDataSetChanged();
     }
     void render(){
         lastUp=MainActivity.active!=null;
         String name=lastUp?MainActivity.active:choice;
-        state.setText(lastUp?"Connected":"Disconnected");state.setTextColor(lastUp?GOLD:WHITE);
-        location.setText(name==null?"Import your first WireGuard profile":"Server location: "+name);
+        state.setText(lastUp?"Connected":"Disconnected");state.setTextColor(lastUp?0xff50e0b1:WHITE);
+        location.setText(name==null?"Sign in to load your servers":"Server location: "+name);
         selected.setText(name==null?"Choose a server":name);flag(selected,name);
         current.setText(name==null?"No server selected":"Current: "+name);flag(current,name);
-        connect.setText(lastUp?"Disconnect":choice==null?"Import profile":"Connect");
-        var circle=shape(0xff111521,0,80);circle.setShape(GradientDrawable.OVAL);
-        circle.setStroke(dp(5),lastUp?GOLD:0xff9566ff);logo.setBackground(circle);
+        connect.setText(lastUp?"Disconnect":choice==null?"Sign in":"Connect");
+        var circle=shape(0xff17191e,0,80);circle.setShape(GradientDrawable.OVAL);
+        circle.setStroke(dp(5),lastUp?0xff50e0b1:0xffed363d);logo.setBackground(circle);
         clock();
     }
     void clock(){

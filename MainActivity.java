@@ -4,7 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.net.*;
 import android.os.*;
-import android.provider.OpenableColumns;
+
 import android.widget.*;
 import com.wireguard.android.backend.*;
 import com.wireguard.config.Config;
@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
         public void onStateChange(State s){if(s==State.DOWN) active=null;}
     };
     static final ExecutorService worker=Executors.newSingleThreadExecutor(), probes=Executors.newFixedThreadPool(8);
-    SharedPreferences profiles;
+    final Account account=new Account();
     List<String> names;
     static volatile long since;
     Screens screen;
@@ -41,7 +41,6 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
         if(backend==null) backend=new GoBackend(getApplicationContext());
-        profiles=getSharedPreferences("profiles",MODE_PRIVATE);
         screen=new Screens(this);
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -54,12 +53,8 @@ public class MainActivity extends Activity {
     }
     protected void onResume(){super.onResume();screen.render();screen.root.post(tick);}
     protected void onPause(){screen.root.removeCallbacks(tick);super.onPause();}
-    Config config(String name) throws Exception {
-        return Config.parse(new BufferedReader(new StringReader(profiles.getString(name,""))));
-    }
-    String host(Config c){return c.getPeers().get(0).getEndpoint().get().getHost();}
     void refresh(String select){
-        names=new ArrayList<>(profiles.getAll().keySet()); Collections.sort(names);
+        names=new ArrayList<>(account.servers.keySet()); Collections.sort(names);
         screen.refresh(select);
     }
     String selected(){
@@ -70,49 +65,63 @@ public class MainActivity extends Activity {
         if(active==null)return true;
         status.setText("Disconnect "+active+" first."); return false;
     }
-    void remove(){
+    void signOut(){
         if(!ready())return;
-        String n=selected(); if(n==null)return;
-        new AlertDialog.Builder(this).setMessage("Remove "+n+" from Ludom?").setNegativeButton("Cancel",null)
-            .setPositiveButton("Remove",(d,i)->{profiles.edit().remove(n).apply(); results.remove(n); refresh(null); status.setText("Profile removed.");}).show();
+        busy=true;status.setText("Signing out...");
+        worker.execute(()->{account.logout();runOnUiThread(()->{
+            busy=false;results.clear();refresh(null);screen.open(1);status.setText("Signed out.");
+        });});
     }
-    void pick(){
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),1);
+    void sync(){
+        if(!ready())return;
+        if(account.token!=null){load(null,null);return;}
+        var box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
+        int pad=screen.dp(22);box.setPadding(pad,pad,pad,0);
+        var email=new EditText(this);email.setHint("Email or username");email.setSingleLine();
+        email.setInputType(33);
+        var password=new EditText(this);password.setHint("Password");password.setSingleLine();
+        password.setInputType(129);
+        box.addView(email);box.addView(password);
+        var dialog=new AlertDialog.Builder(this).setTitle("Sign in to Ludom VPN").setView(box)
+            .setNegativeButton("Cancel",null).setPositiveButton("Sign in",(d,i)->{
+                String name=email.getText().toString().trim();
+                if(name.contains("@"))name=name.toLowerCase(Locale.ROOT);
+                load(name,password.getText().toString());
+            }).create();
+        dialog.show();
+        for(int id:new int[]{-1,-2})dialog.getButton(id).setTextColor(Screens.ACCENT);
+        for(var field:new EditText[]{email,password})field.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Screens.ACCENT));
+    }
+    void load(String user,String password){
+        busy=true;status.setText("Loading servers...");
+        worker.execute(()->{
+            try{
+                account.load(user,password);
+                runOnUiThread(()->{
+                    busy=false;results.clear();refresh(null);screen.open(2);
+                    status.setText(names.isEmpty()?"No enabled servers. Contact your admin.":"Signed in as "+account.user);
+                });
+            }catch(Exception e){failed(e);}
+        });
+    }
+    void failed(Exception e){
+        runOnUiThread(()->{
+            busy=false;
+            if(account.token==null)refresh(null);
+            status.setText(e instanceof Account.Failure?e.getMessage():"Could not connect. Check your network and try again.");
+        });
     }
     protected void onActivityResult(int id,int code,Intent data){
         super.onActivityResult(id,code,data);
         if(id==3){updater.permissionResult();return;}
-        if(id==2){if(code==RESULT_OK && pending!=null) change(pending); else status.setText("VPN permission declined.");pending=null;return;}
-        if(id!=1 || code!=RESULT_OK || data==null)return;
-        List<Uri> files=new ArrayList<>();
-        ClipData clip=data.getClipData();
-        if(clip==null)files.add(data.getData());
-        else for(int i=0;i<clip.getItemCount();i++)files.add(clip.getItemAt(i).getUri());
-        busy=true; status.setText("Importing...");
-        worker.execute(()->{
-            int count=0;
-            for(Uri uri:files){
-                try(var cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null);
-                    var stream=getContentResolver().openInputStream(uri)){
-                    cursor.moveToFirst();
-                    String name=cursor.getString(0).replaceFirst("(?i)\\.conf$","").trim();
-                    if(name.isEmpty() || profiles.contains(name))continue;
-                    Config c=Config.parse(stream);
-                    if(c.getPeers().size()!=1 || host(c).isEmpty())continue;
-                    profiles.edit().putString(name,c.toWgQuickString()).apply(); count++;
-                }catch(Exception ignored){}
-            }
-            String msg=count+" imported. "+(files.size()-count)+" duplicate, invalid or unreadable.";
-            runOnUiThread(()->{busy=false; refresh(null);screen.open(2);status.setText(msg);});
-        });
+        if(id==2){if(code==RESULT_OK && pending!=null && names.contains(pending)) change(pending); else status.setText(code==RESULT_OK?"Sign in and retry.":"VPN permission declined.");pending=null;return;}
     }
     void test(boolean auto){
         if(!ready())return;
         busy=true; status.setText("Testing "+names.size()+" servers...");
         worker.execute(()->{
             List<Future<Integer>> jobs=new ArrayList<>();
-            for(String name:names) jobs.add(probes.submit(()->Latency.measure(host(config(name)))));
+            for(String name:names) jobs.add(probes.submit(()->Latency.measure(account.host(name))));
             int[] times=new int[names.size()];
             for(int i=0;i<times.length;i++){
                 try{times[i]=jobs.get(i).get();}catch(Exception e){times[i]=-1;}
@@ -140,11 +149,11 @@ public class MainActivity extends Activity {
             try{
                 if(name==null) backend.setState(tunnel,Tunnel.State.DOWN,null);
                 else {
-                    backend.setState(tunnel,Tunnel.State.UP,config(name));
+                    backend.setState(tunnel,Tunnel.State.UP,account.enroll(getApplicationContext(),name));
                     since=SystemClock.elapsedRealtime();active=name;
                 }
                 runOnUiThread(()->{busy=false; screen.render();screen.open(1);status.setText("");});
-            }catch(Exception e){runOnUiThread(()->{busy=false; status.setText("Tunnel operation failed. Check profile and VPN permission.");});}
+            }catch(Exception e){failed(e);}
         });
     }
 }
