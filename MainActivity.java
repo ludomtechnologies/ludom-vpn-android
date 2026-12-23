@@ -28,9 +28,31 @@ public class MainActivity extends Activity {
         public void run(){
             if(screen.lastUp!=(active!=null)){screen.render();status.setText("");if(active==null&&!screen.signedIn)screen.showLogin("");}
             else screen.clock();
+            if(active!=null&&!busy&&!sampling&&screen.page==1)sampleTraffic();
             screen.root.postDelayed(this,1000);
         }
     };
+    private boolean sampling;
+    private void sampleTraffic(){
+        sampling=true;
+        long session=since;
+        worker.execute(()->{
+            try{
+                var stats=backend.getStatistics(tunnel);
+                if(stats==null||stats.peers().length==0)throw new IOException();
+                long time=SystemClock.elapsedRealtime(),rx=stats.totalRx(),tx=stats.totalTx();
+                runOnUiThread(()->{
+                    sampling=false;
+                    if(active!=null&&session==since&&!isDestroyed())screen.traffic(session,time,rx,tx);
+                });
+            }catch(Exception unavailable){
+                runOnUiThread(()->{
+                    sampling=false;
+                    if(active!=null&&session==since&&!isDestroyed())screen.noSample();
+                });
+            }
+        });
+    }
     TextView status;
     LinearLayout layout;
     String pending;

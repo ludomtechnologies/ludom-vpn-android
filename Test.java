@@ -26,5 +26,17 @@ class Test {
         assert Latency.best(new int[]{-1,25,15,15})==2;
         assert Latency.best(new int[]{-1,-1})==-1;
         System.out.println("Latency tests passed");
+        var stats=new Traffic();
+        stats.sample(10,1000,2000);
+        assert stats.down==0 && stats.up==0;
+        stats.sample(1510,4000,2600);
+        assert stats.down==2000 && stats.up==400 && stats.received==4000 && stats.sent==2600;
+        assert Traffic.size(stats.down).equals("2.0 KB");
+        assert Traffic.size(1500000).equals("1.5 MB");
+        stats.sample(2510,200,300);
+        assert stats.down==0 && stats.up==0;
+        stats.sample(9010,12000,9900);
+        assert stats.down==0 && stats.up==0;
+        System.out.println("Traffic tests passed");
     }
 }

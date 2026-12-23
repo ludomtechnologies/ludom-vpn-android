@@ -15,7 +15,9 @@ The app creates a local WireGuard device key for each account and sends only its
 
 ## Connection and servers
 
-Search by name or country, star favorites and sort by ping. Refresh the server list from Servers or Customize. Disconnect before signing out.
+Tap the connection ring to connect or disconnect. The timer and totals are for the current tunnel session. Download and upload speeds use changes in WireGuard byte counters sampled about once per second while the home screen is visible. Units are decimal bytes. Select the location to browse servers, or use Best ping to test and connect.
+
+Search by name or country, star favorites and sort by ping. Refresh the server list from Select location or Settings. Disconnect before signing out.
 
 Connected indicates the local tunnel is enabled. The timer measures tunnel time. Verify the remote handshake separately. Country flags are from flag-icons under the license in FLAG-LICENSE.txt.
 
@@ -31,7 +33,7 @@ Use Windows PowerShell, JDK 17, Android SDK platform 36 and Build Tools 35.0.0. 
 
 ```powershell
 .\build.ps1
-& "$env:JAVA_HOME\bin\javac.exe" -d build/test Test.java Latency.java Updates.java
+& "$env:JAVA_HOME\bin\javac.exe" -d build/test Test.java Traffic.java Latency.java Updates.java
 & "$env:JAVA_HOME\bin\java.exe" -ea -cp build/test com.ludom.vpn.Test
 ```
 
@@ -48,6 +50,6 @@ These dependencies retain their respective licenses. Use a private release signi
 ## Publishing updates
 
 1. Increment Android versionCode and versionName in AndroidManifest.xml. Build with the same private APK signing key.
-2. On the signing workstation, run `./sign-update.ps1 -Code 6 -Tag v0.4.0-preview.3` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 7 -Tag v0.5.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.apk to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.

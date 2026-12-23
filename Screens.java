@@ -19,10 +19,72 @@ final class Screens {
     final List<String> codes,countries;
     final LinearLayout root,settings,home,servers;
     final FrameLayout pages;
-    final TextView[] tabs=new TextView[3];
-    final String[] icons={"settings","connection","servers"};
-    final TextView state,location,time,selected,connect,current,sort,empty;
-    final ImageView logo;
+    final TextView state,time,selected,current,sort,empty;
+    private final TextView back,gear,best,brand,downRate,upRate,received,sent;
+    private final LinearLayout dial;
+    private final View rings;
+    private final SpannableString title;
+    private long session=-1;
+    private Traffic counters=new Traffic();
+
+    void traffic(long start,long at,long rx,long tx){
+        if(start!=session){session=start;counters=new Traffic();}
+        counters.sample(at,rx,tx);
+        downRate.setText(Traffic.size(counters.down)+"/s");
+        upRate.setText(Traffic.size(counters.up)+"/s");
+        received.setText(Traffic.size(rx)+" total");
+        sent.setText(Traffic.size(tx)+" total");
+    }
+    void noSample(){
+        downRate.setText("\u2014");upRate.setText("\u2014");
+    }
+    TextView reading(int size,boolean bold){
+        var t=label("",size,bold?WHITE:MUTED,bold);
+        t.setSingleLine();
+        t.setAutoSizeTextTypeUniformWithConfiguration(11,size,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        return t;
+    }
+    void metric(LinearLayout row,String title,int tint,TextView rate,TextView total){
+        var col=line(true);
+        add(col,label(title,14,tint,true),22,0);
+        add(col,rate,32,3);
+        add(col,total,22,1);
+        flex(row,col,86);
+    }
+    void power(){
+        if(a.busy)return;
+        if(MainActivity.active!=null)a.change(null);
+        else if(choice==null)a.sync();
+        else a.connect(choice);
+    }
+    class Rings extends View {
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Rings(){super(Screens.this.a);}
+        protected void onDraw(Canvas canvas){
+            float x=getWidth()/2f,y=getHeight()/2f,r=y*.72f;
+            int tint=lastUp?0xff50e0b1:RED;
+            p.setStyle(Paint.Style.FILL);
+            for(int n=2;n>=1;n--){
+                p.setColor(tint);p.setAlpha(11);
+                canvas.drawCircle(x,y,r*(1+n*.19f),p);
+            }
+            p.setColor(lastUp?0xff102320:0xff251417);canvas.drawCircle(x,y,r,p);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(5));p.setColor(tint);
+            canvas.drawCircle(x,y,r,p);
+            float cx=x+r*.71f,cy=y+r*.71f;
+            p.setStyle(Paint.Style.FILL);p.setColor(WHITE);canvas.drawCircle(cx,cy,dp(23),p);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(BG);
+            float k=dp(8);
+            if(lastUp){
+                canvas.drawLine(cx-k,cy-k,cx+k,cy+k,p);
+                canvas.drawLine(cx-k,cy+k,cx+k,cy-k,p);
+            }else{
+                canvas.drawArc(cx-k,cy-k,cx+k,cy+k,-50,280,false,p);
+                canvas.drawLine(cx,cy-k-dp(2),cx,cy,p);
+            }
+        }
+    }
     final EditText search;
     final ListView rows;
     final ArrayList<String> shown=new ArrayList<>();
@@ -179,17 +241,17 @@ final class Screens {
             0,0,.85f,0,0, 0,0,.16f,0,7, 0,0,.21f,0,8, 0,0,0,1,0}));
         scene.addView(globe,new FrameLayout.LayoutParams(-1,dp(412)));
         root=line(true);scene.addView(root,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=line(false);top.setBackgroundColor(0xbb101114);
-        var menu=label("",16,WHITE,true);menu.setContentDescription("Customize");
-        menu.setCompoundDrawables(icon("menu",22,WHITE),null,null,null);menu.setPadding(dp(18),0,0,0);
-        action(menu,()->open(0));top.addView(menu,dp(58),dp(54));
-        SpannableString title=new SpannableString("LUDOM VPN");
+        root.setBackgroundColor(BG);
+        LinearLayout top=line(false);
+        back=label("\u00d7",30,WHITE,false);back.setContentDescription("Close");
+        action(back,()->open(1));top.addView(back,dp(54),dp(54));
+        title=new SpannableString("LUDOM VPN");
         title.setSpan(new android.text.style.ForegroundColorSpan(RED),6,9,0);
-        var brand=label("",23,WHITE,true);brand.setText(title);brand.setLetterSpacing(.04f);
+        brand=label("",19,WHITE,true);brand.setLetterSpacing(.03f);
         flex(top,brand,54);
-        var best=label("",16,WHITE,true);best.setContentDescription("Best ping and connect");
-        best.setCompoundDrawables(icon("bolt",23,RED),null,null,null);best.setPadding(dp(14),0,0,0);
-        action(best,this::bestPing);top.addView(best,dp(58),dp(54));add(root,top,54,0);
+        gear=label("",16,WHITE,true);gear.setContentDescription("Settings");
+        gear.setCompoundDrawables(icon("settings",22,WHITE),null,null,null);gear.setPadding(dp(14),0,0,0);
+        action(gear,()->open(0));top.addView(gear,dp(54),dp(54));add(root,top,54,0);
         pages=new FrameLayout(a);root.addView(pages,new LinearLayout.LayoutParams(-1,0,1));
         settings=line(true);home=line(true);servers=line(true);
         for(var section:new LinearLayout[]{settings,home}){
@@ -198,30 +260,42 @@ final class Screens {
             scroll.addView(section);pages.addView(scroll);
         }
         pages.addView(servers,new FrameLayout.LayoutParams(-1,-1));
-        logo=new ImageView(a){
-            protected void onDraw(Canvas canvas){
-                float center=getWidth()/2f;
-                Path circle=new Path();circle.addCircle(center,center,center-dp(8),Path.Direction.CW);
-                canvas.save();canvas.clipPath(circle);super.onDraw(canvas);canvas.restore();
+        home.setPadding(0,dp(2),0,dp(6));
+        var stage=new FrameLayout(a);
+        rings=new Rings();
+        stage.addView(rings,new FrameLayout.LayoutParams(-1,-1));
+        dial=line(true);
+        state=label("",18,WHITE,true);
+        time=label("",16,MUTED,false);time.setTypeface(Typeface.MONOSPACE);
+        add(dial,state,-1,0);add(dial,time,-1,7);
+        stage.addView(dial,new FrameLayout.LayoutParams(-1,-1));
+        stage.setOnClickListener(v->power());stage.setFocusable(true);
+        stage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        home.addView(stage,new LinearLayout.LayoutParams(-1,dp(290)));
+        home.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int h=Math.min(dp(344),Math.min(r-l,Math.max(dp(200),((View)v.getParent()).getHeight()-dp(256))));
+            if(stage.getLayoutParams().height!=h){
+                stage.getLayoutParams().height=h;stage.post(stage::requestLayout);
             }
-        };
-        logo.setImageDrawable(a.getApplicationInfo().loadIcon(a.getPackageManager()));
-        logo.setPadding(dp(8),dp(8),dp(8),dp(8));
-        logo.setClipToOutline(true);logo.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-        home.addView(logo,dp(142),dp(142));
-        state=label("",29,WHITE,true);add(home,state,-1,20);
-        location=label("",15,MUTED,false);location.setMaxLines(2);location.setEllipsize(TextUtils.TruncateAt.END);add(home,location,-1,9);
-        time=label("",16,WHITE,false);time.setTypeface(Typeface.MONOSPACE);time.setLetterSpacing(.16f);add(home,time,-1,12);
-        selected=button("",true,()->open(2));add(home,selected,54,32);
-        connect=button("",false,()->{
-            if(MainActivity.active!=null)a.change(null);
-            else if(choice==null)a.sync();else a.connect(choice);
         });
-        add(home,connect,54,14);
-        TextView quick=label("⚡  Best ping",14,ACCENT,true);action(quick,this::bestPing);add(home,quick,44,6);
+        var stats=line(false);
+        downRate=reading(21,true);upRate=reading(21,true);
+        received=reading(14,false);sent=reading(14,false);
+        metric(stats,"\u2193  Download",0xff50e0b1,downRate,received);
+        View separator=new View(a);separator.setBackgroundColor(0xff34353b);
+        stats.addView(separator,dp(1),dp(58));
+        metric(stats,"\u2191  Upload",ACCENT,upRate,sent);
+        stats.setPadding(dp(12),0,dp(12),0);
+        add(home,stats,86,14);
+        var picker=line(true);picker.setPadding(dp(24),0,dp(24),0);
+        add(picker,label("Server location",14,MUTED,false),22,0);
+        selected=button("",false,()->{if(a.ready())open(2);});
+        selected.setBackground(shape(0xff16171b,0xff303137,14));selected.setTextColor(WHITE);
+        add(picker,selected,54,8);
+        best=label("Best ping",15,ACCENT,true);
+        action(best,this::bestPing);add(picker,best,46,2);
+        add(home,picker,-1,22);
         settings.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-        var settingsTitle=label("Customize",28,WHITE,true);
-        settingsTitle.setGravity(Gravity.START);add(settings,settingsTitle,-1,22);
         var card=line(true);card.setPadding(dp(18),dp(18),dp(18),dp(18));
         card.setBackground(shape(0xf5141519,0xff38393f,16));
         var accountLabel=label("Signed in as",14,MUTED,false);accountLabel.setGravity(Gravity.START);
@@ -236,7 +310,6 @@ final class Screens {
         add(settings,button("Sign out",false,a::signOut),50,26);
         add(settings,label("Ludom VPN   ·   PotatoRui",13,MUTED,false),-1,20);
         servers.setPadding(dp(17),0,dp(17),0);
-        add(servers,label("Choose a server",23,WHITE,true),-1,14);
         search=new EditText(a);search.setHint("Search servers");search.setHintTextColor(MUTED);search.setTextColor(WHITE);
         search.setTextSize(16);search.setSingleLine();search.setPadding(dp(16),0,dp(12),0);search.setBackground(shape(0xff121317,0xff51252a,12));
         add(servers,search,48,14);
@@ -279,23 +352,21 @@ final class Screens {
         flex(tools,button("Test ping",true,()->{if(!a.names.isEmpty())a.test(false);else a.sync();}),46);
         add(servers,tools,46,6);
         a.status=label("",13,MUTED,false);a.status.setMaxLines(2);a.status.setEllipsize(TextUtils.TruncateAt.END);add(root,a.status,36,0);
-        LinearLayout nav=line(false);nav.setBackgroundColor(0xff101114);
-        String[] labels={"Customize","Connection","Servers"};
-        for(int i=0;i<3;i++){
-            final int t=i;
-            tabs[i]=label(labels[i],12,WHITE,true);
-            tabs[i].setCompoundDrawablePadding(dp(5));action(tabs[i],()->open(t));flex(nav,tabs[i],50);
-        }
-        add(root,nav,68,0);
+        a.status.setVisibility(View.GONE);
+        a.status.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){
+                a.status.setVisibility(s.length()==0?View.GONE:View.VISIBLE);
+            }
+            public void afterTextChanged(Editable s){}
+        });
         root.setOnApplyWindowInsetsListener((v,insets)->{
             boolean typing=insets.isVisible(WindowInsets.Type.ime());
             boolean compact=typing||a.getResources().getConfiguration().screenHeightDp<460;
-            top.setVisibility(!signedIn||compact?View.GONE:View.VISIBLE);
-            nav.setVisibility(!signedIn||typing?View.GONE:View.VISIBLE);
+            top.setVisibility(typing?View.GONE:View.VISIBLE);
             tools.setVisibility(typing?View.GONE:View.VISIBLE);
             current.setVisibility(compact?View.GONE:View.VISIBLE);
-            servers.getChildAt(0).setVisibility(compact?View.GONE:View.VISIBLE);
-            a.status.setVisibility(typing?View.GONE:View.VISIBLE);
+            a.status.setVisibility(typing||a.status.length()==0?View.GONE:View.VISIBLE);
             var bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             root.setPadding(bars.left,bars.top,bars.right,bars.bottom);
             return insets;
@@ -367,7 +438,7 @@ final class Screens {
         login.setVisibility(View.GONE);
         a.setContentView(scene);
         open(1);
-        if(MainActivity.active==null)showLogin("");else{top.setVisibility(View.GONE);nav.setVisibility(View.GONE);}
+        if(MainActivity.active==null)showLogin("");
     }
 
     void bestPing(){if(a.names.isEmpty())a.sync();else a.test(true);}
@@ -377,16 +448,16 @@ final class Screens {
     }
     void open(int i){
         if(!signedIn)i=1;
+        if(i!=page&&!a.busy)a.status.setText("");
         page=i;
         if(i!=2){
             search.clearFocus();
             a.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(),0);
         }
-        for(int j=0;j<3;j++){
-            pages.getChildAt(j).setVisibility(i==j?View.VISIBLE:View.GONE);
-            int color=i==j?ACCENT:MUTED;
-            tabs[j].setTextColor(color);tabs[j].setCompoundDrawables(null,icon(icons[j],23,color),null,null);
-        }
+        brand.setText(i==1?title:i==2?"Select location":"Settings");
+        back.setVisibility(i==1?View.INVISIBLE:View.VISIBLE);
+        gear.setVisibility(i==1&&signedIn?View.VISIBLE:View.INVISIBLE);
+        for(int j=0;j<3;j++)pages.getChildAt(j).setVisibility(i==j?View.VISIBLE:View.GONE);
     }
     void refresh(String next){
         if(next!=null)choice=next;else if(choice==null)choice=prefs.getString("choice",null);
@@ -410,13 +481,29 @@ final class Screens {
     void render(){
         lastUp=MainActivity.active!=null;
         String name=lastUp?MainActivity.active:choice;
-        state.setText(lastUp?"Connected":"Disconnected");state.setTextColor(lastUp?0xff50e0b1:WHITE);
-        location.setText(name==null?"No servers available":"Server location: "+name);
+        state.setText(lastUp?"Connected":choice==null?"Refresh":"Connect");
+        ((View)dial.getParent()).setContentDescription(lastUp?"Connected. Disconnect":"Disconnected. "+state.getText());
+        rings.invalidate();
         selected.setText(name==null?"Choose a server":name);flag(selected,name);
+        var chevron=new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.RectShape()){
+            public void draw(Canvas c){
+                var bounds=getBounds();Paint pen=getPaint();
+                pen.setColor(MUTED);pen.setStrokeWidth(dp(2));pen.setStrokeCap(Paint.Cap.ROUND);
+                c.drawLine(bounds.left,bounds.top+dp(7),bounds.left+dp(6),bounds.top+dp(1),pen);
+                c.drawLine(bounds.left+dp(6),bounds.top+dp(1),bounds.left+dp(12),bounds.top+dp(7),pen);
+            }
+        };
+        chevron.setBounds(0,0,dp(14),dp(10));
+        selected.setCompoundDrawables(selected.getCompoundDrawables()[0],null,lastUp?null:chevron,null);
         current.setText(name==null?"No server selected":"Current: "+name);flag(current,name);
-        connect.setText(lastUp?"Disconnect":choice==null?"Refresh servers":"Connect");
-        var circle=shape(0xff17191e,0,80);circle.setShape(GradientDrawable.OVAL);
-        circle.setStroke(dp(5),lastUp?0xff50e0b1:0xffed363d);logo.setBackground(circle);
+        best.setVisibility(lastUp?View.INVISIBLE:View.VISIBLE);
+        if(!lastUp){
+            session=-1;
+            downRate.setText("0 B/s");upRate.setText("0 B/s");
+            received.setText("0 B total");sent.setText("0 B total");
+        }else if(session!=MainActivity.since){
+            noSample();received.setText("\u2014");sent.setText("\u2014");
+        }
         clock();
     }
     void clock(){
