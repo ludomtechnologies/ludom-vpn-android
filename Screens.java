@@ -206,6 +206,11 @@ final class Screens {
     void hideKeyboard(){
         a.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(),0);
     }
+    void restoring(){
+        login.setVisibility(View.GONE);
+        root.setVisibility(View.VISIBLE);
+        root.requestApplyInsets();
+    }
     void showLogin(String error){
         signedIn=false;
         password.setText("");

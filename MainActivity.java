@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
         public void onStateChange(State s){if(s==State.DOWN) active=null;}
     };
     static final ExecutorService worker=Executors.newSingleThreadExecutor(), probes=Executors.newFixedThreadPool(8);
-    final Account account=new Account();
+    Account account;
     List<String> names;
     static volatile long since;
     Screens screen;
@@ -63,15 +63,20 @@ public class MainActivity extends Activity {
     public void onCreate(Bundle state){
         super.onCreate(state);
         if(backend==null) backend=new GoBackend(getApplicationContext());
+        account=new Account(getApplicationContext());
         screen=new Screens(this);
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
             ()->{if(screen.page!=1)screen.open(1);else moveTaskToBack(true);});
         refresh(null);
-        if(state!=null){pending=state.getString("pending");screen.open(state.getInt("tab",1));}
+        if(state!=null)pending=state.getString("pending");
+        if(account.saved()){
+            screen.restoring();
+            load(null,null);
+        }
     }
     protected void onSaveInstanceState(Bundle b){
-        super.onSaveInstanceState(b);b.putString("pending",pending);b.putInt("tab",screen.page);
+        super.onSaveInstanceState(b);b.putString("pending",pending);
     }
     protected void onResume(){super.onResume();screen.render();screen.root.post(tick);}
     protected void onPause(){screen.root.removeCallbacks(tick);super.onPause();}
@@ -103,21 +108,28 @@ public class MainActivity extends Activity {
         busy=true;status.setText("Loading servers...");
         worker.execute(()->{
             try{
+                if(user==null&&account.token==null)account.restore();
                 account.load(user,password);
                 runOnUiThread(()->{
                     busy=false;results.clear();refresh(null);
                     if(!screen.signedIn)screen.showAccount();else screen.open(2);
                     status.setText(names.isEmpty()?"No enabled servers. Contact your admin.":"");
                 });
-            }catch(Exception e){if(user!=null)account.logout();failed(e);}
+            }catch(Exception e){failed(e);}
         });
     }
     void failed(Exception e){
         runOnUiThread(()->{
             busy=false;
             String message=e instanceof Account.Failure?e.getMessage():"Could not connect. Check your network and try again.";
-            if(account.token==null){refresh(null);screen.showLogin(message);}
-            else status.setText(message);
+            if(account.token==null){
+                refresh(null);
+                if(active==null)screen.showLogin(message);
+                else status.setText("Disconnect to sign in again.");
+            }else{
+                if(!screen.signedIn)screen.showAccount();
+                status.setText(message);
+            }
         });
     }
     protected void onActivityResult(int id,int code,Intent data){

@@ -13,6 +13,19 @@ import org.json.*;
 
 final class Account {
     String token, user;
+    private final SessionStore store;
+    Account(Context context){store=new SessionStore(context);}
+    boolean saved(){return store.present();}
+    void restore()throws Failure{
+        try{
+            JSONObject data=store.read();
+            user=data.getString("user");
+            token=data.getString("token");
+        }catch(Exception e){
+            store.clear();
+            throw new Failure("Please sign in again.");
+        }
+    }
     final Map<String,JSONObject> servers=new LinkedHashMap<>();
     static class Failure extends IOException { Failure(String text){super(text);} }
 
@@ -29,7 +42,7 @@ final class Account {
             }
             int code=c.getResponseCode();
             if(code==401){
-                token=null;servers.clear();
+                store.clear();token=null;servers.clear();
                 throw new Failure(path.equals("login")?"Sign-in failed. Check your credentials.":"Access inactive or expired. Sign in again.");
             }
             if(code==403)throw new Failure("Device limit or access restriction. Contact your admin.");
@@ -41,7 +54,10 @@ final class Account {
     void load(String username,String password) throws Exception {
         if(token==null){
             user=username;
-            token=new JSONObject(request("login",new JSONObject().put("username",user).put("password",password))).getString("access_token");
+            token=new JSONObject(request("login",new JSONObject().put("username",user).put("password",password)
+                .put("remember_device",true))).getString("access_token");
+            try{store.save(user,token);}
+            catch(Exception e){logout();throw new Failure("Could not save your session. Please sign in again.");}
         }
         var list=new JSONArray(request("servers",null));
         var next=new LinkedHashMap<String,JSONObject>();
@@ -55,6 +71,7 @@ final class Account {
         servers.clear();servers.putAll(next);
     }
     void logout(){
+        store.clear();
         try{if(token!=null)request("logout",new JSONObject());}
         catch(Exception ignored){}
         finally{token=null;servers.clear();}

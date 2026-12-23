@@ -26,7 +26,7 @@ try {
     Get-Dependency 'https://repo.maven.apache.org/maven2/com/wireguard/android/tunnel/1.0.20260102/tunnel-1.0.20260102.aar' tunnel.aar 2B9C16DB026496123E4DB695D26D03D1958A201096C7C4C89B21077DC70F3119
     Get-Dependency 'https://dl.google.com/dl/android/maven2/androidx/collection/collection/1.1.0/collection-1.1.0.jar' collection.jar 632A0E5407461DE774409352940E292A291037724207A787820C77DAF7D33B72
     tar.exe -xf tunnel.aar; Assert-Success
-    javac.exe -encoding UTF-8 --release 17 -classpath "$android;classes.jar" -d classes ../MainActivity.java ../Account.java ../Screens.java ../Traffic.java ../Latency.java ../Updates.java ../UpdateUI.java ../UpdateProvider.java; Assert-Success
+    javac.exe -encoding UTF-8 --release 17 -classpath "$android;classes.jar" -d classes ../MainActivity.java ../Account.java ../SessionStore.java ../Screens.java ../Traffic.java ../Latency.java ../Updates.java ../UpdateUI.java ../UpdateProvider.java; Assert-Success
     jar.exe cf app.jar -C classes .; Assert-Success
     d8.bat --lib $android --min-api 34 --output . app.jar classes.jar collection.jar; Assert-Success
     aapt.exe package -f -M ../AndroidManifest.xml -S ../res -A ../assets -I $android -F raw.apk; Assert-Success

@@ -11,7 +11,7 @@ A WireGuard client for Android 14 and later. Select a server manually or connect
 3. Select a server and choose Connect, or choose Best ping. Approve the Android VPN prompt on first use.
 4. Disconnect before switching servers. If the endpoint blocks ping, select it manually.
 
-The app creates a local WireGuard device key for each account and sends only its public key to enroll on the selected server. Sign in again after restarting the app. Old imported profiles are ignored. Verify the handshake separately from ping.
+The app creates a local WireGuard device key for each account and sends only its public key to enroll on the selected server. The app saves the session token encrypted with Android Keystore and restores it after restart. Sign out under Settings to remove it. The session expires after 30 days of API inactivity or earlier if access ends. Your password is never saved by the app. Old imported profiles are ignored. Verify the handshake separately from ping.
 
 ## Connection and servers
 
@@ -50,6 +50,6 @@ These dependencies retain their respective licenses. Use a private release signi
 ## Publishing updates
 
 1. Increment Android versionCode and versionName in AndroidManifest.xml. Build with the same private APK signing key.
-2. On the signing workstation, run `./sign-update.ps1 -Code 7 -Tag v0.5.0-preview.2` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
+2. On the signing workstation, run `./sign-update.ps1 -Code 8 -Tag v0.5.0-preview.3` with the actual build number and tag. This requires the original DPAPI-protected update signing key. Keep it outside Git.
 3. Run the tests above with `--release` appended to the test invocation to verify the exact signed asset. Locally rebuilt binaries can differ.
 4. Upload LudomVPN.apk to the corresponding GitHub release. Verify availability before publishing the signed update.txt on main. Run the tests with `--live` to check the published feed.
